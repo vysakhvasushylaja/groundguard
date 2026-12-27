@@ -58,7 +58,7 @@ locals {
           eventSource = ["s3.amazonaws.com"]
           eventName = [
             "PutBucketPolicy", "DeleteBucketPolicy",
-            "PutBucketPublicAccessBlock", "DeletePublicAccessBlock",
+            "PutBucketPublicAccessBlock", "DeleteBucketPublicAccessBlock",
             "DeleteBucket"
           ]
           requestParameters = {
