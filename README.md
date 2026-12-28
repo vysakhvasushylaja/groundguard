@@ -1,9 +1,10 @@
 # GroundGuard
+![ci](https://github.com/vysakhvasushylaja/groundguard/actions/workflows/ci.yml/badge.svg)
 
 Detection and response for a cloud-hosted satellite ground segment on AWS,
 built as infrastructure-as-code (Terraform).
 
-**Status: work in progress.** Only the logging foundation is implemented so far.
+**Status: work in progress.** Five detection rules are implemented and tested with negative controls (see Evaluation below). More rules are planned.
 
 ## Why
 Satellite ground segments are increasingly hosted in the cloud. The ground
