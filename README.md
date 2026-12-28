@@ -48,14 +48,18 @@ Tests run in my own sandbox AWS account. Each test simulates one action and reco
 | 1 | CloudTrail `StopLogging` | T1562.008 | Yes | < 1 min |
 | 2 | `PutBucketPublicAccessBlock` on the log bucket | T1562.008 | Yes | < 1 min |
 | 3 | `DeleteBucketPublicAccessBlock` on a test bucket | T1530 (exposure risk) | Yes, after a fix (see below) | < 1 min |
+| 4 | `AuthorizeSecurityGroupIngress` with `0.0.0.0/0` | T1562.007 | Yes, first attempt | < 1 min |
+| 4n | Negative control: same call with `10.0.0.0/8` | n/a | No alert (correct) | n/a |
 
 ## Lessons learned
 
 - **A false negative found by testing.** My first version of rule 3 used the event name `DeletePublicAccessBlock` (the S3 API name). CloudTrail actually records `DeleteBucketPublicAccessBlock`, so the first test raised no alert. I found the real name with `aws cloudtrail lookup-events`, fixed rules 2 and 3, applied, and the second test alerted. Lesson: verify event names against real CloudTrail output before writing a rule.
 - Rule 2 had the same wrong name. I did not test it directly on the real log bucket because that would weaken log protection; the same event name was confirmed by test 3.
+- Applying the lesson: for rule 4 I ran the action first, read the real event name and the `cidrIp` field path from CloudTrail, then wrote the pattern. It detected on the first attempt, and a private-CIDR negative control raised no alert.
 
 ## Known limitations
 
 - Terraform's own applies also modify the log bucket policy and will trigger rule 2 (an expected false positive).
-- Only three rules so far; false-positive rate and cost are not yet measured.
+- Only four rules so far; false-positive rate and cost are not yet measured.
+- Rule 4 matches IPv4 `0.0.0.0/0` on `AuthorizeSecurityGroupIngress` only; IPv6 `::/0` and `ModifySecurityGroupRules` are not covered yet.
 - IAM events such as `CreateAccessKey` are delivered in us-east-1, so they need a different approach in this eu-west-2-only account.
