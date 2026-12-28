@@ -63,3 +63,25 @@ Tests run in my own sandbox AWS account. Each test simulates one action and reco
 - Only four rules so far; false-positive rate and cost are not yet measured.
 - Rule 4 matches IPv4 `0.0.0.0/0` on `AuthorizeSecurityGroupIngress` only; IPv6 `::/0` and `ModifySecurityGroupRules` are not covered yet.
 - IAM events such as `CreateAccessKey` are delivered in us-east-1, so they need a different approach in this eu-west-2-only account.
+
+## Threat model
+
+**Scope.** One AWS account (eu-west-2) that would host a satellite ground-segment workload. GroundGuard watches control-plane activity (API calls), not packet or RF traffic. The RF and telemetry layer is covered by a separate project (LEO Telemetry Guard).
+
+**Assets.** (1) The audit trail and its log bucket (integrity), (2) data buckets (confidentiality), (3) the network perimeter (security groups), (4) the alert channel itself.
+
+**Adversary.** Someone with valid AWS credentials (stolen keys, or an insider) who wants to hide their activity, expose data, or open services to the internet.
+
+| Threat | MITRE ATT&CK | Rule | Status |
+|--------|--------------|------|--------|
+| Disable or stop audit logging | T1562.008 | cloudtrail-tampering | Tested, detected |
+| Tamper with the log bucket (policy, public access block, deletion) | T1562.008 | log-bucket-tampering | `PutBucketPublicAccessBlock` tested; delete events not tested directly on the real log bucket |
+| Make storage publicly accessible | T1530 | s3-public-exposure | Tested, detected (after a fix) |
+| Open a security group to 0.0.0.0/0 | T1562.007 | sg-open-to-world | Tested, detected, plus a negative control |
+
+**Not covered yet (known gaps).**
+- Tampering with the alerting path itself: unsubscribing the email, deleting the SNS topic, disabling or deleting the EventBridge rules. An attacker with admin rights could silence every rule above. This is the next thing to monitor.
+- IAM events such as `CreateAccessKey` (delivered in us-east-1, outside this account's single region).
+- Credential misuse patterns (console login without MFA, unusual API bursts) and data-exfiltration volume.
+
+**Assumptions.** CloudTrail delivers events within minutes; the alert email address is not itself compromised; the AWS control plane is trusted.
