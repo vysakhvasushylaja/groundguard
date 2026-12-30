@@ -4,3 +4,4 @@
 .env
 .terraform/
 *.pem
+__pycache__/
