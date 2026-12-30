@@ -4,7 +4,7 @@
 Detection and response for a cloud-hosted satellite ground segment on AWS,
 built as infrastructure-as-code (Terraform).
 
-**Status: work in progress.** Six detection rules are implemented and tested with negative controls (see Evaluation below). More rules are planned.
+**Status: work in progress.** Seven detection rules are implemented and tested with negative controls (see Evaluation below). More rules are planned.
 
 ## Why
 Satellite ground segments are increasingly hosted in the cloud. The ground
@@ -55,6 +55,9 @@ Tests run in my own sandbox AWS account. Each test simulates one action and reco
 | 5n | Negative control: same calls on `other-test-*` names | n/a | No alert, metrics unchanged (correct) | n/a |
 | 6 | `Unsubscribe` on a subscription of a `groundguard-` topic | T1562 | Yes, first attempt (ALERT and WATCHDOG emails) | < 1 min |
 | 6n | Negative control: `Unsubscribe` on an `other-test-*` topic | n/a | No alert, EventBridge metric unchanged (correct) | n/a |
+| 7 | Tampered telemetry packet sent to the ingest endpoint (altitude changed after signing) | T1565.002 | Yes: rejected, `bad_hmac` alert | < 1 min |
+| 7r | Replay of a valid, signed packet (same sequence number) | n/a | Yes: rejected, `replay` alert | < 1 min |
+| 7n | Negative control: packet from an unknown node | n/a | Rejected and logged, no alert (by design) | n/a |
 
 ## Lessons learned
 
@@ -67,8 +70,9 @@ Tests run in my own sandbox AWS account. Each test simulates one action and reco
 ## Known limitations
 
 - Terraform's own applies also modify the log bucket policy and will trigger rule 2 (an expected false positive).
-- Only six rules so far; false-positive rate and cost are not yet measured.
+- Only seven rules so far; false-positive rate and cost are not yet measured.
 - Rule 6 was tested with an authenticated API `Unsubscribe` only. The anonymous "unsubscribe" link inside an alert email was not tested, and Terraform changes to a subscription also trigger it.
+- The ingest endpoint (rule 7) is a public Lambda Function URL protected only by HMAC. Alerts are throttled to one per node and reason per minute, but requests are not rate limited. Node keys are per node and stored in SSM Parameter Store; rotation is manual, and a stolen key lets an attacker forge packets for that node until it is rotated.
 - Rule 5 fires on any `groundguard-*` rule or topic change, including my own Terraform: in the first hour it matched 7 times, mostly `SetTopicAttributes` from one `terraform apply`.
 - Rule 4 matches IPv4 `0.0.0.0/0` on `AuthorizeSecurityGroupIngress` only; IPv6 `::/0` and `ModifySecurityGroupRules` are not covered yet.
 - IAM events such as `CreateAccessKey` are delivered in us-east-1, so they need a different approach in this eu-west-2-only account.
