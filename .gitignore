@@ -7,3 +7,7 @@
 __pycache__/
 .build/
 console_writer.zip
+console-app/web/node_modules/
+console-app/web/dist/
+console-app/build/
+console_app.zip
