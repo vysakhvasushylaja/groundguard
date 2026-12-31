@@ -43,10 +43,17 @@ resource "aws_lambda_function" "console_app" {
   role             = aws_iam_role.console_app.arn
   handler          = "handler.handler"
   runtime          = "nodejs22.x"
-  timeout          = 10
-  memory_size      = 128
+  timeout          = 15
+  memory_size      = 1024
   filename         = data.archive_file.console_app.output_path
   source_code_hash = data.archive_file.console_app.output_base64sha256
+
+  environment {
+    variables = {
+      USERS_TABLE    = aws_dynamodb_table.console_users.name
+      SESSIONS_TABLE = aws_dynamodb_table.console_sessions.name
+    }
+  }
 
   depends_on = [aws_cloudwatch_log_group.console_app]
 }
