@@ -6,3 +6,4 @@
 *.pem
 __pycache__/
 .build/
+console_writer.zip
