@@ -97,7 +97,7 @@ export default function App() {
       <header className="topbar">
         <Brand />
         <div className="topbar-right">
-          <span className="user">{session.user.username}</span>
+          <span className="user">{session.user.username} · {session.user.role}</span>
           <button className="ghost" onClick={signOut}>
             Sign out
           </button>

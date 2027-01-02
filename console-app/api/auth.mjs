@@ -1,3 +1,4 @@
+import { normalizeRole } from "./roles.mjs";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 
@@ -67,14 +68,16 @@ export function createAuth({ store, now = () => Math.floor(Date.now() / 1000) })
       await store.clearFailures(name);
       const sid = newToken();
       const csrf = newToken();
+      const role = normalizeRole(user.role);
       await store.putSession({
         sid_hash: sidHash(sid),
         username: name,
+        role,
         csrf,
         created_at: t,
         expires_at: t + SESSION_SECONDS,
       });
-      return { ok: true, sid, csrf, username: name, maxAge: SESSION_SECONDS };
+      return { ok: true, sid, csrf, username: name, role, maxAge: SESSION_SECONDS };
     }
 
     if (user && !locked) {
@@ -88,7 +91,7 @@ export function createAuth({ store, now = () => Math.floor(Date.now() / 1000) })
     if (!sid) return null;
     const s = await store.getSession(sidHash(sid));
     if (!s || s.expires_at <= now()) return null;
-    return s;
+    return { ...s, role: normalizeRole(s.role) };
   }
 
   async function logout(sid) {

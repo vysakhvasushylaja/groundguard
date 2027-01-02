@@ -98,13 +98,13 @@ function createApi({ auth, log }) {
       return json(401, { error: "invalid credentials" });
     }
     log({ event: "login_ok", user: r.username, ip: ip(event) });
-    return json(200, { username: r.username, csrf: r.csrf }, {}, [sessionCookie(r.sid, r.maxAge)]);
+    return json(200, { username: r.username, role: r.role, csrf: r.csrf }, {}, [sessionCookie(r.sid, r.maxAge)]);
   }
 
   async function me(event) {
     const s = await auth.session(sidOf(event));
     if (!s) return json(401, { error: "not signed in" });
-    return json(200, { username: s.username, csrf: s.csrf });
+    return json(200, { username: s.username, role: s.role, csrf: s.csrf });
   }
 
   async function logout(event) {
