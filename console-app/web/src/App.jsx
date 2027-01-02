@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BRAND } from "./brand.js";
 import { getHealth, getMe, logout } from "./api.js";
 import Login from "./Login.jsx";
+import ChangePassword from "./ChangePassword.jsx";
 
 function Mark() {
   return (
@@ -88,6 +89,19 @@ export default function App() {
         <Brand />
         <Login onSignedIn={(user) => setSession({ state: "in", user })} />
         <p className="foot">{BRAND.platform} platform. Authorised users only.</p>
+      </div>
+    );
+  }
+
+  if (session.user.must_change) {
+    return (
+      <div className="auth">
+        <Brand />
+        <ChangePassword
+          user={session.user}
+          onDone={(user) => setSession({ state: "in", user })}
+          onSignOut={signOut}
+        />
       </div>
     );
   }

@@ -265,3 +265,16 @@ button.ghost:hover:not(:disabled) {
     padding: 1rem;
   }
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  cursor: pointer;
+}
+.check input {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}

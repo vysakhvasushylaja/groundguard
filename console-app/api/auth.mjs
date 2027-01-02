@@ -12,6 +12,7 @@ const MAXMEM = 160 * 1024 * 1024;
 export const MAX_FAILURES = 5;
 export const LOCK_SECONDS = 15 * 60;
 export const SESSION_SECONDS = 8 * 3600;
+export const MIN_PASSWORD = 14;
 
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -64,7 +65,8 @@ export function createAuth({ store, now = () => Math.floor(Date.now() / 1000) })
     const locked = Boolean(user && user.locked_until > t);
     const matches = await verifyPassword(pw, user ? user.pw_hash : await dummyHash());
 
-    if (user && matches && !locked) {
+    const disabled = Boolean(user?.disabled);
+    if (user && matches && !locked && !disabled) {
       await store.clearFailures(name);
       const sid = newToken();
       const csrf = newToken();
@@ -77,26 +79,85 @@ export function createAuth({ store, now = () => Math.floor(Date.now() / 1000) })
         created_at: t,
         expires_at: t + SESSION_SECONDS,
       });
-      return { ok: true, sid, csrf, username: name, role, maxAge: SESSION_SECONDS };
+      return {
+        ok: true,
+        sid,
+        csrf,
+        username: name,
+        role,
+        must_change: Boolean(user.must_change_password),
+        maxAge: SESSION_SECONDS,
+      };
     }
 
     if (user && !locked) {
       const count = await store.recordFailure(name);
       if (count >= MAX_FAILURES) await store.lock(name, t + LOCK_SECONDS);
     }
-    return { ok: false, reason: locked ? "locked" : user ? "bad_password" : "unknown_user" };
+    return {
+      ok: false,
+      reason: locked ? "locked" : disabled ? "disabled" : user ? "bad_password" : "unknown_user",
+    };
   }
 
   async function session(sid) {
     if (!sid) return null;
     const s = await store.getSession(sidHash(sid));
     if (!s || s.expires_at <= now()) return null;
-    return { ...s, role: normalizeRole(s.role) };
+    const user = await store.getUser(s.username);
+    if (!user || user.disabled) return null;
+    if ((user.pw_changed_at ?? 0) > s.created_at) return null;
+    return {
+      ...s,
+      role: normalizeRole(user.role),
+      must_change: Boolean(user.must_change_password),
+    };
   }
 
   async function logout(sid) {
     if (sid) await store.deleteSession(sidHash(sid));
   }
 
-  return { login, session, logout };
+  function passwordProblem(next, username) {
+    if (typeof next !== "string" || next.length < MIN_PASSWORD || next.length > 256) {
+      return "Password must be 14 to 256 characters.";
+    }
+    if (next.toLowerCase().includes(username)) return "Password must not contain the username.";
+    return null;
+  }
+
+  async function changePassword(sid, current, next) {
+    const s = await session(sid);
+    if (!s) return { ok: false, reason: "no_session" };
+    const user = await store.getUser(s.username);
+    const t = now();
+    if (user.locked_until > t) return { ok: false, reason: "locked" };
+    const cur = String(current ?? "");
+    if (!(await verifyPassword(cur, user.pw_hash))) {
+      const count = await store.recordFailure(s.username);
+      if (count >= MAX_FAILURES) await store.lock(s.username, t + LOCK_SECONDS);
+      return { ok: false, reason: "bad_current" };
+    }
+    const problem = passwordProblem(next, s.username);
+    if (problem) return { ok: false, reason: "policy", message: problem };
+    if (next === cur) {
+      return { ok: false, reason: "policy", message: "New password must differ from the current one." };
+    }
+    await store.setPassword(s.username, await hashPassword(next), t);
+    await store.deleteSession(sidHash(sid));
+    const fresh = newToken();
+    const csrf = newToken();
+    const role = normalizeRole(user.role);
+    await store.putSession({
+      sid_hash: sidHash(fresh),
+      username: s.username,
+      role,
+      csrf,
+      created_at: t,
+      expires_at: t + SESSION_SECONDS,
+    });
+    return { ok: true, sid: fresh, csrf, username: s.username, role, maxAge: SESSION_SECONDS };
+  }
+
+  return { login, session, logout, changePassword };
 }

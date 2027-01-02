@@ -38,6 +38,13 @@ export function createDynamoStore({
     async lock(username, until) {
       await update(username, "SET locked_until = :u", { ":u": until });
     },
+    async setPassword(username, pwHash, t, mustChange = false) {
+      await update(
+        username,
+        "SET pw_hash = :h, pw_changed_at = :t, must_change_password = :m, failed_count = :z, locked_until = :z",
+        { ":h": pwHash, ":t": t, ":m": mustChange, ":z": 0 },
+      );
+    },
     async putSession(item) {
       await client.send(new PutCommand({ TableName: sessionsTable, Item: item }));
     },

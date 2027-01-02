@@ -16,6 +16,15 @@ export function memoryStore(users) {
     lock: async (u, until) => {
       users.get(u).locked_until = until;
     },
+    setPassword: async (u, hash, t, mustChange = false) => {
+      Object.assign(users.get(u), {
+        pw_hash: hash,
+        pw_changed_at: t,
+        must_change_password: mustChange,
+        failed_count: 0,
+        locked_until: 0,
+      });
+    },
     putSession: async (s) => {
       sessions.set(s.sid_hash, s);
     },

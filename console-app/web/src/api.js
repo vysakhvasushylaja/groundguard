@@ -27,3 +27,6 @@ export const getMe = () => request("/api/me");
 export const login = (username, password) =>
   request("/api/login", { method: "POST", body: { username, password } });
 export const logout = (csrf) => request("/api/logout", { method: "POST", csrf });
+
+export const changePassword = (csrf, current, next) =>
+  request("/api/password", { method: "POST", body: { current, next }, csrf });

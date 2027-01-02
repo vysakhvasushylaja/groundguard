@@ -6,6 +6,7 @@ export default function Login({ onSignedIn }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
@@ -14,6 +15,7 @@ export default function Login({ onSignedIn }) {
     const r = await login(username, password);
     setBusy(false);
     setPassword("");
+    setShow(false);
     if (r.ok) {
       onSignedIn(r.data);
     } else if (r.status === 401) {
@@ -39,12 +41,16 @@ export default function Login({ onSignedIn }) {
       <label>
         Password
         <input
-          type="password"
+          type={show ? "text" : "password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
           required
         />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        Show password
       </label>
       {error && (
         <p className="bad" role="alert">

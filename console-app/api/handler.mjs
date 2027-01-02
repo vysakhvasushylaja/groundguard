@@ -98,13 +98,13 @@ function createApi({ auth, log }) {
       return json(401, { error: "invalid credentials" });
     }
     log({ event: "login_ok", user: r.username, ip: ip(event) });
-    return json(200, { username: r.username, role: r.role, csrf: r.csrf }, {}, [sessionCookie(r.sid, r.maxAge)]);
+    return json(200, { username: r.username, role: r.role, must_change: r.must_change, csrf: r.csrf }, {}, [sessionCookie(r.sid, r.maxAge)]);
   }
 
   async function me(event) {
     const s = await auth.session(sidOf(event));
     if (!s) return json(401, { error: "not signed in" });
-    return json(200, { username: s.username, role: s.role, csrf: s.csrf });
+    return json(200, { username: s.username, role: s.role, must_change: s.must_change, csrf: s.csrf });
   }
 
   async function logout(event) {
@@ -118,9 +118,35 @@ function createApi({ auth, log }) {
     return json(200, { ok: true }, {}, [sessionCookie("", 0)]);
   }
 
+  async function password(event) {
+    if (!sameOrigin(event) || !isJson(event)) return json(403, { error: "forbidden" });
+    const sid = sidOf(event);
+    const s = await auth.session(sid);
+    if (!s) return json(401, { error: "not signed in" });
+    if (!safeEqual(header(event, "x-csrf-token"), s.csrf)) return json(403, { error: "forbidden" });
+    const body = readJson(event);
+    if (!body) return json(400, { error: "bad request" });
+    const r = await auth.changePassword(sid, body.current, body.next);
+    if (!r.ok) {
+      log({ event: "password_change_failed", reason: r.reason, user: s.username, ip: ip(event) });
+      if (r.reason === "policy") return json(400, { error: r.message });
+      if (r.reason === "locked") return json(429, { error: "try again later" });
+      if (r.reason === "no_session") return json(401, { error: "not signed in" });
+      return json(403, { error: "current password is incorrect" });
+    }
+    log({ event: "password_changed", user: r.username, ip: ip(event) });
+    return json(
+      200,
+      { username: r.username, role: r.role, must_change: false, csrf: r.csrf },
+      {},
+      [sessionCookie(r.sid, r.maxAge)],
+    );
+  }
+
   const routes = {
     "/api/login": { method: "POST", fn: login },
     "/api/logout": { method: "POST", fn: logout },
+    "/api/password": { method: "POST", fn: password },
     "/api/me": { method: "GET", fn: me },
   };
 
